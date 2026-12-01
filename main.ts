@@ -313,6 +313,22 @@ const png = Buffer.concat([
   chunk("IEND", Buffer.alloc(0)),
 ]);
 
+// Gate: the output must be a valid PNG within the 1 MiB cap; fail fast otherwise.
+if (png.length > 1024 * 1024) {
+  console.error(`entry.png is ${png.length} bytes, over the 1 MiB gate`);
+  process.exit(1);
+}
+if (png[0] !== 0x89 || png[1] !== 0x50 || png[2] !== 0x4e || png[3] !== 0x47) {
+  console.error("entry.png does not start with the PNG signature");
+  process.exit(1);
+}
+
+// Self-check: the IHDR dimensions must match the canvas.
+if (ihdr.readUInt32BE(0) !== W || ihdr.readUInt32BE(4) !== H) {
+  console.error("IHDR dimensions do not match the canvas");
+  process.exit(1);
+}
+
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 mkdirSync(outDir, { recursive: true });
 writeFileSync(`${outDir}/entry.png`, png);
